@@ -162,6 +162,21 @@ body {
 }
 .list-item .dup-btn:active { opacity: 1; color: var(--coral-dark); }
 
+.recipe-item .content { cursor: pointer; }
+.recipe-item .meta a { color: var(--coral-dark); font-weight: 600; text-decoration: none; }
+.add-to-grocery-btn {
+  background: none; border: none; font-size: 18px;
+  padding: 4px 6px; cursor: pointer; opacity: 0.7;
+}
+.add-to-grocery-btn:active { opacity: 1; transform: scale(0.95); }
+.recipe-details { margin-top: 8px; }
+.recipe-ingredients { margin: 0; padding-left: 18px; font-size: 13px; color: var(--chocolate-soft); }
+.recipe-ingredients li { margin-bottom: 2px; }
+.recipe-notes {
+  margin-top: 6px; font-size: 13px; color: var(--chocolate-soft);
+  font-style: italic; white-space: pre-wrap;
+}
+
 .empty-state {
   text-align: center;
   padding: 24px 10px;

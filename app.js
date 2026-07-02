@@ -4,9 +4,18 @@ const STORE_KEY = "healthTrackerData_v1";
 function loadData() {
   const raw = localStorage.getItem(STORE_KEY);
   if (raw) {
-    try { return JSON.parse(raw); } catch (e) { /* fall through */ }
+    try {
+      const parsed = JSON.parse(raw);
+      return {
+        meals: parsed.meals || [],
+        favorites: parsed.favorites || [],
+        grocery: parsed.grocery || [],
+        workouts: parsed.workouts || [],
+        recipes: parsed.recipes || []
+      };
+    } catch (e) { /* fall through */ }
   }
-  return { meals: [], favorites: [], grocery: [], workouts: [] };
+  return { meals: [], favorites: [], grocery: [], workouts: [], recipes: [] };
 }
 
 function saveData() {
@@ -124,27 +133,33 @@ const ING_DB = [
   { name: "hard cheese slice", unit: "slice", cals: 70, aliases: ["cheese slice"] }
 ];
 
+const ING_CATEGORY_MAP = {
+  Produce: ["avocado", "sweet potato", "potato", "banana", "apple", "orange", "strawberries", "blueberries",
+    "grapes", "mango", "pineapple", "watermelon", "broccoli", "spinach", "kale", "carrot", "bell pepper",
+    "tomato", "cucumber", "zucchini", "mushrooms", "onion", "garlic", "cauliflower", "green beans", "corn", "peas"],
+  Protein: ["egg", "egg white", "chicken breast", "ground beef", "steak", "bacon", "salmon", "shrimp", "tuna",
+    "tofu", "turkey breast", "black beans", "chickpeas", "lentils"],
+  Dairy: ["greek yogurt", "cottage cheese", "milk", "almond milk", "cheddar cheese", "mozzarella cheese",
+    "parmesan cheese", "butter", "hard cheese slice"],
+  Pantry: ["almonds", "walnuts", "peanut butter", "almond butter", "olive oil", "white rice", "brown rice",
+    "quinoa", "oatmeal", "bread", "bagel", "tortilla", "pasta", "popcorn", "granola", "cereal", "mayonnaise",
+    "ketchup", "mustard", "ranch dressing", "vinaigrette", "hummus", "soy sauce", "honey", "maple syrup",
+    "sugar", "jam", "dark chocolate", "protein bar", "protein shake", "coffee", "tortilla chips", "rice cakes"]
+};
+ING_DB.forEach(entry => {
+  entry.category = "Other";
+  for (const [cat, names] of Object.entries(ING_CATEGORY_MAP)) {
+    if (names.includes(entry.name)) { entry.category = cat; break; }
+  }
+});
+
 const UNIT_WORDS = new Set([
   "cup", "cups", "tbsp", "tablespoon", "tablespoons", "tsp", "teaspoon", "teaspoons",
   "oz", "ounce", "ounces", "g", "gram", "grams", "slice", "slices", "medium", "large",
   "small", "whole", "piece", "pieces", "clove", "cloves", "glass", "bottle", "serving", "servings", "of", "a", "an"
 ]);
 
-function parseIngredientLine(line) {
-  const raw = line.trim();
-  if (!raw) return null;
-  const words = raw.toLowerCase().split(/\s+/);
-  let qty = 1;
-  if (/^\d+(\.\d+)?$/.test(words[0]) || /^\d+\/\d+$/.test(words[0])) {
-    qty = words[0].includes("/")
-      ? words[0].split("/").reduce((a, b) => Number(a) / Number(b))
-      : parseFloat(words[0]);
-    words.shift();
-  }
-  const remainderWords = words.filter(w => !UNIT_WORDS.has(w));
-  const key = remainderWords.join(" ").replace(/s$/, m => m).trim();
-  if (!key) return { raw, qty, matched: false };
-
+function matchIngredientEntry(key) {
   let best = null;
   let bestScore = 0;
   for (const entry of ING_DB) {
@@ -155,12 +170,41 @@ function parseIngredientLine(line) {
       else if (key.includes(alias) || alias.includes(key)) score = 1;
       if (score > bestScore || (score === bestScore && score > 0 && alias.length > (best ? best.alias.length : 0))) {
         bestScore = score;
-        best = { entry, alias };
+        best = entry;
       }
     }
   }
-  if (!best) return { raw, qty, matched: false };
-  return { raw, qty, matched: true, name: best.entry.name, calories: Math.round(best.entry.cals * qty) };
+  return best;
+}
+
+function stripQtyAndUnits(line) {
+  const words = line.trim().toLowerCase().split(/\s+/);
+  let qty = 1;
+  if (/^\d+(\.\d+)?$/.test(words[0]) || /^\d+\/\d+$/.test(words[0])) {
+    qty = words[0].includes("/")
+      ? words[0].split("/").reduce((a, b) => Number(a) / Number(b))
+      : parseFloat(words[0]);
+    words.shift();
+  }
+  const key = words.filter(w => !UNIT_WORDS.has(w)).join(" ").trim();
+  return { qty, key };
+}
+
+function parseIngredientLine(line) {
+  const raw = line.trim();
+  if (!raw) return null;
+  const { qty, key } = stripQtyAndUnits(raw);
+  if (!key) return { raw, qty, matched: false };
+  const entry = matchIngredientEntry(key);
+  if (!entry) return { raw, qty, matched: false };
+  return { raw, qty, matched: true, name: entry.name, calories: Math.round(entry.cals * qty) };
+}
+
+function guessGroceryCategory(line) {
+  const { key } = stripQtyAndUnits(line);
+  if (!key) return "Other";
+  const entry = matchIngredientEntry(key);
+  return entry ? entry.category : "Other";
 }
 
 function estimateCaloriesFromText(text) {
@@ -447,6 +491,95 @@ function renderGrocery() {
   });
 }
 
+// ---------- RECIPES ----------
+document.getElementById("recipeForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const nameInput = document.getElementById("recipeName");
+  const sourceInput = document.getElementById("recipeSource");
+  const ingredientsInput = document.getElementById("recipeIngredients");
+  const notesInput = document.getElementById("recipeNotes");
+  const name = nameInput.value.trim();
+  const ingredients = ingredientsInput.value.trim();
+  if (!name || !ingredients) return;
+  data.recipes.unshift({
+    id: uid(),
+    name,
+    source: sourceInput.value.trim(),
+    ingredients,
+    notes: notesInput.value.trim()
+  });
+  saveData();
+  nameInput.value = "";
+  sourceInput.value = "";
+  ingredientsInput.value = "";
+  notesInput.value = "";
+  showToast("Recipe saved 📖");
+  renderRecipes();
+});
+
+function addRecipeIngredientsToGrocery(recipe) {
+  const lines = recipe.ingredients.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  const existing = new Set(data.grocery.map(g => g.item.toLowerCase()));
+  let added = 0, skipped = 0;
+  lines.forEach(line => {
+    if (existing.has(line.toLowerCase())) { skipped++; return; }
+    data.grocery.unshift({
+      id: uid(),
+      item: line,
+      category: guessGroceryCategory(line),
+      checked: false
+    });
+    existing.add(line.toLowerCase());
+    added++;
+  });
+  saveData();
+  showToast(skipped ? `Added ${added} items (${skipped} already on list)` : `Added ${added} items to grocery list 🛒`);
+  renderAll();
+}
+
+function renderRecipes() {
+  const el = document.getElementById("recipesList");
+  el.innerHTML = "";
+  if (!data.recipes.length) {
+    el.innerHTML = `<div class="empty-state">No recipes saved yet — add one above.</div>`;
+    return;
+  }
+  data.recipes.forEach(r => {
+    const ingredientLines = r.ingredients.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+    const div = document.createElement("div");
+    div.className = "list-item recipe-item";
+    div.innerHTML = `
+      <div class="icon">📖</div>
+      <div class="content">
+        <div class="title">${escapeHtml(r.name)}</div>
+        <div class="meta">${ingredientLines.length} ingredient${ingredientLines.length === 1 ? "" : "s"}${r.source ? ` · <a href="${escapeHtml(r.source)}" target="_blank" rel="noopener">source ↗</a>` : ""}</div>
+        <div class="recipe-details hidden">
+          <ul class="recipe-ingredients">${ingredientLines.map(l => `<li>${escapeHtml(l)}</li>`).join("")}</ul>
+          ${r.notes ? `<div class="recipe-notes">${escapeHtml(r.notes)}</div>` : ""}
+        </div>
+      </div>
+      <div class="item-actions">
+        <button class="add-to-grocery-btn" aria-label="Add ingredients to grocery list">🛒</button>
+        <button class="del-btn" aria-label="Delete">✕</button>
+      </div>
+    `;
+    div.querySelector(".content").addEventListener("click", () => {
+      div.querySelector(".recipe-details").classList.toggle("hidden");
+    });
+    div.querySelector(".add-to-grocery-btn").addEventListener("click", e => {
+      e.stopPropagation();
+      addRecipeIngredientsToGrocery(r);
+    });
+    div.querySelector(".del-btn").addEventListener("click", e => {
+      e.stopPropagation();
+      data.recipes = data.recipes.filter(x => x.id !== r.id);
+      saveData();
+      renderRecipes();
+    });
+    el.appendChild(div);
+  });
+}
+
 // ---------- WORKOUTS ----------
 let workoutMode = "quick";
 document.querySelectorAll(".mode-toggle").forEach(btn => {
@@ -661,6 +794,7 @@ function renderAll() {
   renderFavorites();
   renderMeals();
   renderGrocery();
+  renderRecipes();
   renderWorkouts();
 }
 

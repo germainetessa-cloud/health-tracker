@@ -112,6 +112,19 @@
     <div id="groceryCategories"></div>
 
     <button id="clearCheckedBtn" class="btn-secondary full-width" style="margin-top:16px;">Clear Checked Items</button>
+
+    <h2 class="section-title">Recipes</h2>
+    <div class="card">
+      <form id="recipeForm">
+        <input type="text" id="recipeName" placeholder="Recipe name" required />
+        <input type="text" id="recipeSource" placeholder="Source link (optional)" />
+        <textarea id="recipeIngredients" placeholder="Ingredients — one per line, e.g.&#10;2 cups flour&#10;1 cup sugar&#10;3 eggs" rows="4" required></textarea>
+        <textarea id="recipeNotes" placeholder="Notes / instructions (optional)" rows="2"></textarea>
+        <button type="submit" class="btn-primary full-width">Save Recipe</button>
+      </form>
+    </div>
+
+    <div id="recipesList" class="list"></div>
   </section>
 
   <!-- WORKOUTS -->
