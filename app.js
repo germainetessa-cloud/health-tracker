@@ -1,0 +1,468 @@
+// ---------- Storage helpers ----------
+const STORE_KEY = "healthTrackerData_v1";
+
+function loadData() {
+  const raw = localStorage.getItem(STORE_KEY);
+  if (raw) {
+    try { return JSON.parse(raw); } catch (e) { /* fall through */ }
+  }
+  return { meals: [], favorites: [], grocery: [], workouts: [] };
+}
+
+function saveData() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+}
+
+let data = loadData();
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function timeStr() {
+  const d = new Date();
+  let h = d.getHours(), m = String(d.getMinutes()).padStart(2, "0");
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${h}:${m} ${ampm}`;
+}
+
+function friendlyDate(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const today = new Date();
+  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const diffDays = Math.round((todayMid - dt) / 86400000);
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  return dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+
+// ---------- Toast ----------
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+// ---------- Tab navigation ----------
+function goToView(view) {
+  document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
+  document.getElementById(`view-${view}`).classList.remove("hidden");
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  renderAll();
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => goToView(btn.dataset.view));
+});
+
+document.querySelectorAll("[data-goto]").forEach(btn => {
+  btn.addEventListener("click", () => goToView(btn.dataset.goto));
+});
+
+// ---------- Header date ----------
+function renderHeaderDate() {
+  const d = new Date();
+  document.getElementById("topbarDate").textContent = d.toLocaleDateString(undefined, {
+    weekday: "long", month: "long", day: "numeric"
+  });
+}
+
+// ---------- MEALS ----------
+let selectedMealType = "Breakfast";
+document.querySelectorAll("[data-mealtype]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selectedMealType = btn.dataset.mealtype;
+    document.querySelectorAll("[data-mealtype]").forEach(b => b.classList.toggle("active", b === btn));
+  });
+});
+document.querySelector('[data-mealtype="Breakfast"]').classList.add("active");
+
+document.getElementById("mealForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const nameInput = document.getElementById("mealName");
+  const notesInput = document.getElementById("mealNotes");
+  const name = nameInput.value.trim();
+  if (!name) return;
+  data.meals.unshift({
+    id: uid(),
+    date: todayStr(),
+    time: timeStr(),
+    type: selectedMealType,
+    name,
+    notes: notesInput.value.trim()
+  });
+  saveData();
+  nameInput.value = "";
+  notesInput.value = "";
+  showToast(`${selectedMealType} logged 🌿`);
+  renderAll();
+});
+
+document.getElementById("mealSaveFavBtn").addEventListener("click", () => {
+  const name = document.getElementById("mealName").value.trim();
+  if (!name) { showToast("Type a meal name first"); return; }
+  if (data.favorites.some(f => f.name.toLowerCase() === name.toLowerCase())) {
+    showToast("Already a favorite");
+    return;
+  }
+  data.favorites.unshift({ id: uid(), name, type: selectedMealType });
+  saveData();
+  showToast("Saved to favorites ⭐");
+  renderFavorites();
+});
+
+function renderFavorites() {
+  const el = document.getElementById("favoritesList");
+  if (!data.favorites.length) {
+    el.innerHTML = `<div class="empty-state">No favorites yet — save a meal to log it in one tap next time.</div>`;
+    return;
+  }
+  el.innerHTML = "";
+  data.favorites.forEach(fav => {
+    const chip = document.createElement("button");
+    chip.className = "fav-chip";
+    chip.type = "button";
+    chip.textContent = `${mealTypeIcon(fav.type)} ${fav.name}`;
+    chip.addEventListener("click", () => {
+      data.meals.unshift({
+        id: uid(), date: todayStr(), time: timeStr(),
+        type: fav.type, name: fav.name, notes: ""
+      });
+      saveData();
+      showToast(`${fav.name} logged 🌿`);
+      renderAll();
+    });
+    chip.addEventListener("contextmenu", e => {
+      e.preventDefault();
+      if (confirm(`Remove "${fav.name}" from favorites?`)) {
+        data.favorites = data.favorites.filter(f => f.id !== fav.id);
+        saveData();
+        renderFavorites();
+      }
+    });
+    el.appendChild(chip);
+  });
+}
+
+function mealTypeIcon(type) {
+  return { Breakfast: "☀️", Lunch: "🥗", Dinner: "🌙", Snack: "🍑" }[type] || "🍽️";
+}
+
+function renderMeals() {
+  const today = todayStr();
+  const todays = data.meals.filter(m => m.date === today);
+  const el = document.getElementById("mealsList");
+  el.innerHTML = "";
+  if (!todays.length) {
+    el.innerHTML = `<div class="empty-state">No meals logged today yet.</div>`;
+  } else {
+    todays.forEach(m => el.appendChild(mealItemEl(m)));
+  }
+
+  const past = data.meals.filter(m => m.date !== today).slice(0, 15);
+  const histEl = document.getElementById("mealsHistory");
+  histEl.innerHTML = "";
+  if (!past.length) {
+    histEl.innerHTML = `<div class="empty-state">Nothing logged before today yet.</div>`;
+  } else {
+    past.forEach(m => histEl.appendChild(mealItemEl(m, true)));
+  }
+}
+
+function mealItemEl(m, showDate) {
+  const div = document.createElement("div");
+  div.className = "list-item";
+  div.innerHTML = `
+    <div class="icon">${mealTypeIcon(m.type)}</div>
+    <div class="content">
+      <div class="title">${escapeHtml(m.name)}</div>
+      <div class="meta">${m.type} · ${showDate ? friendlyDate(m.date) + " · " : ""}${m.time}${m.notes ? " · " + escapeHtml(m.notes) : ""}</div>
+    </div>
+    <button class="del-btn" aria-label="Delete">✕</button>
+  `;
+  div.querySelector(".del-btn").addEventListener("click", () => {
+    data.meals = data.meals.filter(x => x.id !== m.id);
+    saveData();
+    renderAll();
+  });
+  return div;
+}
+
+// ---------- GROCERY ----------
+document.getElementById("groceryForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = document.getElementById("groceryItem");
+  const item = input.value.trim();
+  if (!item) return;
+  data.grocery.unshift({
+    id: uid(),
+    item,
+    category: document.getElementById("groceryCategory").value,
+    checked: false
+  });
+  saveData();
+  input.value = "";
+  renderAll();
+});
+
+document.getElementById("clearCheckedBtn").addEventListener("click", () => {
+  const before = data.grocery.length;
+  data.grocery = data.grocery.filter(g => !g.checked);
+  if (data.grocery.length !== before) {
+    saveData();
+    showToast("Checked items cleared");
+    renderAll();
+  }
+});
+
+const CATEGORY_ORDER = ["Produce", "Protein", "Dairy", "Pantry", "Frozen", "Other"];
+const CATEGORY_ICON = { Produce: "🥬", Protein: "🍗", Dairy: "🧀", Pantry: "🫙", Frozen: "🧊", Other: "✨" };
+
+function renderGrocery() {
+  const wrap = document.getElementById("groceryCategories");
+  wrap.innerHTML = "";
+  if (!data.grocery.length) {
+    wrap.innerHTML = `<div class="empty-state">Your list is empty — add something above.</div>`;
+    return;
+  }
+  CATEGORY_ORDER.forEach(cat => {
+    const items = data.grocery.filter(g => g.category === cat);
+    if (!items.length) return;
+    const title = document.createElement("div");
+    title.className = "grocery-cat-title";
+    title.textContent = `${CATEGORY_ICON[cat]} ${cat}`;
+    wrap.appendChild(title);
+    items.forEach(g => {
+      const row = document.createElement("div");
+      row.className = "grocery-item" + (g.checked ? " checked" : "");
+      row.innerHTML = `
+        <div class="g-check">${g.checked ? "✓" : ""}</div>
+        <div class="g-label">${escapeHtml(g.item)}</div>
+        <button class="del-btn" aria-label="Delete">✕</button>
+      `;
+      row.querySelector(".g-check").addEventListener("click", () => {
+        g.checked = !g.checked;
+        saveData();
+        renderAll();
+      });
+      row.querySelector(".del-btn").addEventListener("click", () => {
+        data.grocery = data.grocery.filter(x => x.id !== g.id);
+        saveData();
+        renderAll();
+      });
+      wrap.appendChild(row);
+    });
+  });
+}
+
+// ---------- WORKOUTS ----------
+let workoutMode = "quick";
+document.querySelectorAll(".mode-toggle").forEach(btn => {
+  btn.addEventListener("click", () => {
+    workoutMode = btn.dataset.mode;
+    document.querySelectorAll(".mode-toggle").forEach(b => b.classList.toggle("active", b === btn));
+    document.getElementById("workoutQuickForm").classList.toggle("hidden", workoutMode !== "quick");
+    document.getElementById("workoutDetailedForm").classList.toggle("hidden", workoutMode !== "detailed");
+  });
+});
+
+document.getElementById("workoutQuickForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const type = document.getElementById("quickType").value.trim();
+  const duration = document.getElementById("quickDuration").value;
+  if (!type || !duration) return;
+  data.workouts.unshift({
+    id: uid(),
+    date: todayStr(),
+    time: timeStr(),
+    mode: "quick",
+    name: type,
+    duration: Number(duration),
+    feel: document.getElementById("quickFeel").value,
+    notes: document.getElementById("quickNotes").value.trim()
+  });
+  saveData();
+  e.target.reset();
+  document.getElementById("quickFeel").value = "🙂 Good";
+  showToast(`${type} logged 💪`);
+  renderAll();
+});
+
+function addExerciseRow(prefill) {
+  const wrap = document.getElementById("exerciseRows");
+  const row = document.createElement("div");
+  row.className = "exercise-row";
+  row.innerHTML = `
+    <input type="text" class="ex-name" placeholder="Exercise (e.g. Squat)" value="${prefill ? escapeHtml(prefill) : ""}" />
+    <div class="sets-row">
+      <input type="number" class="ex-sets" placeholder="Sets" min="1" value="3" />
+      <input type="number" class="ex-reps" placeholder="Reps" min="1" value="10" />
+      <input type="number" class="ex-weight" placeholder="Weight (lb)" min="0" />
+    </div>
+    <button type="button" class="remove-ex">Remove</button>
+  `;
+  row.querySelector(".remove-ex").addEventListener("click", () => row.remove());
+  wrap.appendChild(row);
+}
+
+document.getElementById("addExerciseBtn").addEventListener("click", () => addExerciseRow());
+
+document.getElementById("workoutDetailedForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = document.getElementById("detailedName").value.trim();
+  if (!name) return;
+  const exercises = [];
+  document.querySelectorAll("#exerciseRows .exercise-row").forEach(row => {
+    const exName = row.querySelector(".ex-name").value.trim();
+    if (!exName) return;
+    exercises.push({
+      name: exName,
+      sets: Number(row.querySelector(".ex-sets").value) || 0,
+      reps: Number(row.querySelector(".ex-reps").value) || 0,
+      weight: Number(row.querySelector(".ex-weight").value) || 0
+    });
+  });
+  if (!exercises.length) { showToast("Add at least one exercise"); return; }
+  data.workouts.unshift({
+    id: uid(),
+    date: todayStr(),
+    time: timeStr(),
+    mode: "detailed",
+    name,
+    exercises
+  });
+  saveData();
+  document.getElementById("detailedName").value = "";
+  document.getElementById("exerciseRows").innerHTML = "";
+  addExerciseRow();
+  showToast(`${name} logged 💪`);
+  renderAll();
+});
+
+// seed one exercise row on load
+addExerciseRow();
+
+function renderWorkouts() {
+  const el = document.getElementById("workoutsList");
+  el.innerHTML = "";
+  if (!data.workouts.length) {
+    el.innerHTML = `<div class="empty-state">No workouts logged yet — you've got this.</div>`;
+    return;
+  }
+  data.workouts.slice(0, 30).forEach(w => {
+    const div = document.createElement("div");
+    div.className = "list-item";
+    let meta;
+    if (w.mode === "quick") {
+      meta = `${w.duration} min · ${w.feel}${w.notes ? " · " + escapeHtml(w.notes) : ""}`;
+    } else {
+      meta = w.exercises.map(ex => `${ex.name} ${ex.sets}×${ex.reps}${ex.weight ? ` @${ex.weight}lb` : ""}`).join(", ");
+    }
+    div.innerHTML = `
+      <div class="icon">${w.mode === "quick" ? "⚡" : "🏋️"}</div>
+      <div class="content">
+        <div class="title">${escapeHtml(w.name)}</div>
+        <div class="meta">${friendlyDate(w.date)} · ${w.time} · ${meta}</div>
+      </div>
+      <button class="del-btn" aria-label="Delete">✕</button>
+    `;
+    div.querySelector(".del-btn").addEventListener("click", () => {
+      data.workouts = data.workouts.filter(x => x.id !== w.id);
+      saveData();
+      renderAll();
+    });
+    el.appendChild(div);
+  });
+}
+
+// ---------- HOME ----------
+function computeStreak() {
+  const daysWithActivity = new Set();
+  data.meals.forEach(m => daysWithActivity.add(m.date));
+  data.workouts.forEach(w => daysWithActivity.add(w.date));
+
+  let streak = 0;
+  let cursor = new Date();
+  while (true) {
+    const ds = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+    if (daysWithActivity.has(ds)) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+function renderHome() {
+  document.getElementById("streakNum").textContent = computeStreak();
+  const today = todayStr();
+  document.getElementById("homeMealsCount").textContent = data.meals.filter(m => m.date === today).length;
+  document.getElementById("homeWorkoutsCount").textContent = data.workouts.filter(w => w.date === today).length;
+  document.getElementById("homeGroceryCount").textContent = data.grocery.filter(g => !g.checked).length;
+
+  const recentEl = document.getElementById("homeRecentList");
+  const items = [
+    ...data.meals.map(m => ({ ts: `${m.date}T${m.time}`, date: m.date, time: m.time, icon: mealTypeIcon(m.type), title: m.name, meta: m.type })),
+    ...data.workouts.map(w => ({
+      ts: `${w.date}T${w.time}`, date: w.date, time: w.time,
+      icon: w.mode === "quick" ? "⚡" : "🏋️", title: w.name,
+      meta: w.mode === "quick" ? `${w.duration} min` : "Strength"
+    }))
+  ].sort((a, b) => (a.ts < b.ts ? 1 : -1)).slice(0, 8);
+
+  recentEl.innerHTML = "";
+  if (!items.length) {
+    recentEl.innerHTML = `<div class="empty-state">Log a meal or workout to see it here.</div>`;
+    return;
+  }
+  items.forEach(it => {
+    const div = document.createElement("div");
+    div.className = "list-item";
+    div.innerHTML = `
+      <div class="icon">${it.icon}</div>
+      <div class="content">
+        <div class="title">${escapeHtml(it.title)}</div>
+        <div class="meta">${friendlyDate(it.date)} · ${it.time} · ${it.meta}</div>
+      </div>
+    `;
+    recentEl.appendChild(div);
+  });
+}
+
+// ---------- Utils ----------
+function escapeHtml(str) {
+  const d = document.createElement("div");
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// ---------- Render all ----------
+function renderAll() {
+  renderHome();
+  renderFavorites();
+  renderMeals();
+  renderGrocery();
+  renderWorkouts();
+}
+
+renderHeaderDate();
+renderAll();
+
+// ---------- Service worker ----------
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("service-worker.js").catch(() => {});
+  });
+}

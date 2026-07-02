@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>My Health Journey</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#FF6F59" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Health" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="icon" href="icons/icon-192.png" />
+
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <h1 id="topbarTitle">Good day, Germaine 🌸</h1>
+  <p id="topbarDate" class="subtle"></p>
+</header>
+
+<main id="app">
+
+  <!-- HOME -->
+  <section class="view" id="view-home">
+    <div class="card streak-card">
+      <div class="streak-num" id="streakNum">0</div>
+      <div class="streak-label">day streak</div>
+    </div>
+
+    <div class="quick-actions">
+      <button class="quick-btn" data-goto="meals">🍽️<span>Log Meal</span></button>
+      <button class="quick-btn" data-goto="workouts">💪<span>Log Workout</span></button>
+      <button class="quick-btn" data-goto="grocery">🛒<span>Grocery List</span></button>
+    </div>
+
+    <h2 class="section-title">Today</h2>
+    <div class="card">
+      <div class="mini-stat-row">
+        <div class="mini-stat"><span id="homeMealsCount">0</span><small>meals</small></div>
+        <div class="mini-stat"><span id="homeWorkoutsCount">0</span><small>workouts</small></div>
+        <div class="mini-stat"><span id="homeGroceryCount">0</span><small>to buy</small></div>
+      </div>
+    </div>
+
+    <h2 class="section-title">Recent Activity</h2>
+    <div id="homeRecentList" class="list"></div>
+  </section>
+
+  <!-- MEALS -->
+  <section class="view hidden" id="view-meals">
+    <h2 class="section-title">Log a Meal</h2>
+    <div class="card">
+      <form id="mealForm">
+        <div class="field-row">
+          <button type="button" class="chip-toggle" data-mealtype="Breakfast">☀️ Breakfast</button>
+          <button type="button" class="chip-toggle" data-mealtype="Lunch">🥗 Lunch</button>
+          <button type="button" class="chip-toggle" data-mealtype="Dinner">🌙 Dinner</button>
+          <button type="button" class="chip-toggle" data-mealtype="Snack">🍑 Snack</button>
+        </div>
+        <input type="text" id="mealName" placeholder="What did you eat?" required />
+        <textarea id="mealNotes" placeholder="Notes (optional)" rows="2"></textarea>
+        <div class="field-row">
+          <button type="submit" class="btn-primary">Log It</button>
+          <button type="button" id="mealSaveFavBtn" class="btn-secondary">Save as Favorite ⭐</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="favoritesSection">
+      <h2 class="section-title">Favorites</h2>
+      <div id="favoritesList" class="chip-list"></div>
+    </div>
+
+    <h2 class="section-title">Today's Meals</h2>
+    <div id="mealsList" class="list"></div>
+
+    <h2 class="section-title">Past Days</h2>
+    <div id="mealsHistory" class="list"></div>
+  </section>
+
+  <!-- GROCERY -->
+  <section class="view hidden" id="view-grocery">
+    <h2 class="section-title">Grocery List</h2>
+    <div class="card">
+      <form id="groceryForm">
+        <div class="field-row">
+          <input type="text" id="groceryItem" placeholder="Add an item..." required />
+          <select id="groceryCategory">
+            <option value="Produce">🥬 Produce</option>
+            <option value="Protein">🍗 Protein</option>
+            <option value="Dairy">🧀 Dairy</option>
+            <option value="Pantry">🫙 Pantry</option>
+            <option value="Frozen">🧊 Frozen</option>
+            <option value="Other">✨ Other</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-primary full-width">Add to List</button>
+      </form>
+    </div>
+
+    <div id="groceryCategories"></div>
+
+    <button id="clearCheckedBtn" class="btn-secondary full-width" style="margin-top:16px;">Clear Checked Items</button>
+  </section>
+
+  <!-- WORKOUTS -->
+  <section class="view hidden" id="view-workouts">
+    <h2 class="section-title">Log a Workout</h2>
+    <div class="card">
+      <div class="field-row">
+        <button type="button" class="chip-toggle mode-toggle active" data-mode="quick">⚡ Quick Log</button>
+        <button type="button" class="chip-toggle mode-toggle" data-mode="detailed">🏋️ Detailed</button>
+      </div>
+
+      <form id="workoutQuickForm">
+        <input type="text" id="quickType" placeholder="Workout type (e.g. Run, Yoga, Pilates)" required />
+        <div class="field-row">
+          <input type="number" id="quickDuration" placeholder="Minutes" min="1" required />
+          <select id="quickFeel">
+            <option value="😌 Easy">😌 Easy</option>
+            <option value="🙂 Good" selected>🙂 Good</option>
+            <option value="😤 Tough">😤 Tough</option>
+            <option value="🥵 Max Effort">🥵 Max Effort</option>
+          </select>
+        </div>
+        <textarea id="quickNotes" placeholder="Notes (optional)" rows="2"></textarea>
+        <button type="submit" class="btn-primary full-width">Log Workout</button>
+      </form>
+
+      <form id="workoutDetailedForm" class="hidden">
+        <input type="text" id="detailedName" placeholder="Workout name (e.g. Leg Day)" required />
+        <div id="exerciseRows"></div>
+        <button type="button" id="addExerciseBtn" class="btn-secondary full-width">+ Add Exercise</button>
+        <button type="submit" class="btn-primary full-width" style="margin-top:10px;">Log Workout</button>
+      </form>
+    </div>
+
+    <h2 class="section-title">History</h2>
+    <div id="workoutsList" class="list"></div>
+  </section>
+
+</main>
+
+<nav class="tabbar">
+  <button class="tab-btn active" data-view="home"><span>🏠</span>Home</button>
+  <button class="tab-btn" data-view="meals"><span>🍽️</span>Meals</button>
+  <button class="tab-btn" data-view="grocery"><span>🛒</span>Grocery</button>
+  <button class="tab-btn" data-view="workouts"><span>💪</span>Workouts</button>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
