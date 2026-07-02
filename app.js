@@ -32,6 +32,155 @@ function timeStr() {
   return `${h}:${m} ${ampm}`;
 }
 
+// ---------- Calorie estimator ----------
+// Each entry's "cals" is for one typical unit (shown in "unit") — e.g. 1 egg, 1 cup, 1 tbsp.
+// Quantities typed by the user are treated as a multiplier of that typical unit.
+const ING_DB = [
+  { name: "egg", unit: "each", cals: 78, aliases: ["egg", "eggs", "whole egg", "boiled egg", "fried egg"] },
+  { name: "egg white", unit: "each", cals: 17, aliases: ["egg white", "egg whites"] },
+  { name: "chicken breast", unit: "serving", cals: 165, aliases: ["chicken breast", "chicken breasts", "grilled chicken", "cooked chicken"] },
+  { name: "ground beef", unit: "serving", cals: 215, aliases: ["ground beef", "beef mince", "hamburger meat"] },
+  { name: "steak", unit: "serving", cals: 271, aliases: ["steak", "beef steak", "sirloin"] },
+  { name: "bacon", unit: "slice", cals: 43, aliases: ["bacon", "bacon strip", "bacon slice"] },
+  { name: "salmon", unit: "serving", cals: 208, aliases: ["salmon", "salmon fillet"] },
+  { name: "shrimp", unit: "serving", cals: 99, aliases: ["shrimp", "prawns"] },
+  { name: "tuna", unit: "serving", cals: 132, aliases: ["tuna", "canned tuna"] },
+  { name: "tofu", unit: "serving", cals: 76, aliases: ["tofu"] },
+  { name: "turkey breast", unit: "serving", cals: 135, aliases: ["turkey breast", "turkey", "deli turkey"] },
+  { name: "black beans", unit: "cup", cals: 132, aliases: ["black beans", "beans"] },
+  { name: "chickpeas", unit: "cup", cals: 269, aliases: ["chickpeas", "garbanzo beans"] },
+  { name: "lentils", unit: "cup", cals: 230, aliases: ["lentils"] },
+  { name: "greek yogurt", unit: "3/4 cup", cals: 100, aliases: ["greek yogurt", "yogurt"] },
+  { name: "cottage cheese", unit: "1/2 cup", cals: 110, aliases: ["cottage cheese"] },
+  { name: "milk", unit: "cup", cals: 103, aliases: ["milk"] },
+  { name: "almond milk", unit: "cup", cals: 39, aliases: ["almond milk"] },
+  { name: "almonds", unit: "oz", cals: 164, aliases: ["almonds", "almond"] },
+  { name: "walnuts", unit: "oz", cals: 185, aliases: ["walnuts", "walnut"] },
+  { name: "peanut butter", unit: "tbsp", cals: 94, aliases: ["peanut butter"] },
+  { name: "almond butter", unit: "tbsp", cals: 98, aliases: ["almond butter"] },
+  { name: "cheddar cheese", unit: "oz", cals: 113, aliases: ["cheddar cheese", "cheddar", "cheese"] },
+  { name: "mozzarella cheese", unit: "oz", cals: 85, aliases: ["mozzarella cheese", "mozzarella"] },
+  { name: "parmesan cheese", unit: "tbsp", cals: 22, aliases: ["parmesan cheese", "parmesan"] },
+  { name: "butter", unit: "tbsp", cals: 102, aliases: ["butter"] },
+  { name: "olive oil", unit: "tbsp", cals: 119, aliases: ["olive oil"] },
+  { name: "avocado", unit: "each", cals: 234, aliases: ["avocado", "avocados"] },
+  { name: "white rice", unit: "cup", cals: 205, aliases: ["white rice", "rice"] },
+  { name: "brown rice", unit: "cup", cals: 216, aliases: ["brown rice"] },
+  { name: "quinoa", unit: "cup", cals: 222, aliases: ["quinoa"] },
+  { name: "oatmeal", unit: "cup", cals: 166, aliases: ["oatmeal", "oats"] },
+  { name: "bread", unit: "slice", cals: 80, aliases: ["bread", "toast", "slice of bread"] },
+  { name: "bagel", unit: "each", cals: 245, aliases: ["bagel"] },
+  { name: "tortilla", unit: "each", cals: 150, aliases: ["tortilla", "wrap"] },
+  { name: "pasta", unit: "cup", cals: 221, aliases: ["pasta", "noodles"] },
+  { name: "sweet potato", unit: "each", cals: 112, aliases: ["sweet potato", "sweet potatoes"] },
+  { name: "potato", unit: "each", cals: 161, aliases: ["potato", "potatoes"] },
+  { name: "popcorn", unit: "cup", cals: 31, aliases: ["popcorn"] },
+  { name: "granola", unit: "1/2 cup", cals: 200, aliases: ["granola"] },
+  { name: "cereal", unit: "cup", cals: 110, aliases: ["cereal"] },
+  { name: "banana", unit: "each", cals: 105, aliases: ["banana", "bananas"] },
+  { name: "apple", unit: "each", cals: 95, aliases: ["apple", "apples"] },
+  { name: "orange", unit: "each", cals: 62, aliases: ["orange", "oranges"] },
+  { name: "strawberries", unit: "cup", cals: 49, aliases: ["strawberries", "strawberry"] },
+  { name: "blueberries", unit: "cup", cals: 84, aliases: ["blueberries", "blueberry", "berries"] },
+  { name: "grapes", unit: "cup", cals: 104, aliases: ["grapes"] },
+  { name: "mango", unit: "cup", cals: 99, aliases: ["mango"] },
+  { name: "pineapple", unit: "cup", cals: 82, aliases: ["pineapple"] },
+  { name: "watermelon", unit: "cup", cals: 46, aliases: ["watermelon"] },
+  { name: "broccoli", unit: "cup", cals: 55, aliases: ["broccoli"] },
+  { name: "spinach", unit: "cup", cals: 7, aliases: ["spinach"] },
+  { name: "kale", unit: "cup", cals: 33, aliases: ["kale"] },
+  { name: "carrot", unit: "each", cals: 25, aliases: ["carrot", "carrots"] },
+  { name: "bell pepper", unit: "each", cals: 24, aliases: ["bell pepper", "pepper"] },
+  { name: "tomato", unit: "each", cals: 22, aliases: ["tomato", "tomatoes"] },
+  { name: "cucumber", unit: "1/2 cup", cals: 8, aliases: ["cucumber"] },
+  { name: "zucchini", unit: "cup", cals: 20, aliases: ["zucchini"] },
+  { name: "mushrooms", unit: "cup", cals: 15, aliases: ["mushrooms", "mushroom"] },
+  { name: "onion", unit: "each", cals: 44, aliases: ["onion", "onions"] },
+  { name: "garlic", unit: "clove", cals: 4, aliases: ["garlic", "garlic clove"] },
+  { name: "cauliflower", unit: "cup", cals: 25, aliases: ["cauliflower"] },
+  { name: "green beans", unit: "cup", cals: 31, aliases: ["green beans"] },
+  { name: "corn", unit: "cup", cals: 132, aliases: ["corn"] },
+  { name: "peas", unit: "cup", cals: 62, aliases: ["peas"] },
+  { name: "mayonnaise", unit: "tbsp", cals: 94, aliases: ["mayonnaise", "mayo"] },
+  { name: "ketchup", unit: "tbsp", cals: 17, aliases: ["ketchup"] },
+  { name: "mustard", unit: "tbsp", cals: 3, aliases: ["mustard"] },
+  { name: "ranch dressing", unit: "tbsp", cals: 73, aliases: ["ranch dressing", "ranch"] },
+  { name: "vinaigrette", unit: "tbsp", cals: 45, aliases: ["vinaigrette", "salad dressing"] },
+  { name: "hummus", unit: "tbsp", cals: 25, aliases: ["hummus"] },
+  { name: "soy sauce", unit: "tbsp", cals: 8, aliases: ["soy sauce"] },
+  { name: "honey", unit: "tbsp", cals: 64, aliases: ["honey"] },
+  { name: "maple syrup", unit: "tbsp", cals: 52, aliases: ["maple syrup", "syrup"] },
+  { name: "sugar", unit: "tbsp", cals: 49, aliases: ["sugar"] },
+  { name: "jam", unit: "tbsp", cals: 56, aliases: ["jam", "jelly"] },
+  { name: "dark chocolate", unit: "oz", cals: 170, aliases: ["dark chocolate", "chocolate"] },
+  { name: "protein bar", unit: "each", cals: 200, aliases: ["protein bar"] },
+  { name: "protein shake", unit: "each", cals: 150, aliases: ["protein shake", "protein powder"] },
+  { name: "coffee", unit: "cup", cals: 2, aliases: ["coffee", "black coffee"] },
+  { name: "latte", unit: "each", cals: 150, aliases: ["latte"] },
+  { name: "wine", unit: "glass", cals: 125, aliases: ["wine", "glass of wine"] },
+  { name: "beer", unit: "bottle", cals: 153, aliases: ["beer"] },
+  { name: "tortilla chips", unit: "oz", cals: 140, aliases: ["tortilla chips", "chips"] },
+  { name: "rice cakes", unit: "each", cals: 35, aliases: ["rice cake", "rice cakes"] },
+  { name: "hard cheese slice", unit: "slice", cals: 70, aliases: ["cheese slice"] }
+];
+
+const UNIT_WORDS = new Set([
+  "cup", "cups", "tbsp", "tablespoon", "tablespoons", "tsp", "teaspoon", "teaspoons",
+  "oz", "ounce", "ounces", "g", "gram", "grams", "slice", "slices", "medium", "large",
+  "small", "whole", "piece", "pieces", "clove", "cloves", "glass", "bottle", "serving", "servings", "of", "a", "an"
+]);
+
+function parseIngredientLine(line) {
+  const raw = line.trim();
+  if (!raw) return null;
+  const words = raw.toLowerCase().split(/\s+/);
+  let qty = 1;
+  if (/^\d+(\.\d+)?$/.test(words[0]) || /^\d+\/\d+$/.test(words[0])) {
+    qty = words[0].includes("/")
+      ? words[0].split("/").reduce((a, b) => Number(a) / Number(b))
+      : parseFloat(words[0]);
+    words.shift();
+  }
+  const remainderWords = words.filter(w => !UNIT_WORDS.has(w));
+  const key = remainderWords.join(" ").replace(/s$/, m => m).trim();
+  if (!key) return { raw, qty, matched: false };
+
+  let best = null;
+  let bestScore = 0;
+  for (const entry of ING_DB) {
+    for (const alias of entry.aliases) {
+      let score = 0;
+      if (alias === key) score = 3;
+      else if (key.split(" ").includes(alias) || alias.split(" ").every(w => key.includes(w))) score = 2;
+      else if (key.includes(alias) || alias.includes(key)) score = 1;
+      if (score > bestScore || (score === bestScore && score > 0 && alias.length > (best ? best.alias.length : 0))) {
+        bestScore = score;
+        best = { entry, alias };
+      }
+    }
+  }
+  if (!best) return { raw, qty, matched: false };
+  return { raw, qty, matched: true, name: best.entry.name, calories: Math.round(best.entry.cals * qty) };
+}
+
+function estimateCaloriesFromText(text) {
+  const lines = text.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  let total = 0;
+  const unmatched = [];
+  const matched = [];
+  lines.forEach(line => {
+    const parsed = parseIngredientLine(line);
+    if (!parsed) return;
+    if (parsed.matched) {
+      total += parsed.calories;
+      matched.push(parsed);
+    } else {
+      unmatched.push(parsed.raw);
+    }
+  });
+  return { total: Math.round(total), matched, unmatched };
+}
+
 function friendlyDate(dateStr) {
   const [y, m, d] = dateStr.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
@@ -87,9 +236,23 @@ document.querySelectorAll("[data-mealtype]").forEach(btn => {
 });
 document.querySelector('[data-mealtype="Breakfast"]').classList.add("active");
 
+document.getElementById("estimateCaloriesBtn").addEventListener("click", () => {
+  const text = document.getElementById("mealIngredients").value.trim();
+  if (!text) { showToast("List some ingredients first"); return; }
+  const { total, unmatched } = estimateCaloriesFromText(text);
+  document.getElementById("mealCalories").value = total || "";
+  if (unmatched.length) {
+    showToast(`Couldn't estimate: ${unmatched.slice(0, 2).join(", ")}${unmatched.length > 2 ? "…" : ""}`);
+  } else {
+    showToast(`Estimated ${total} cal`);
+  }
+});
+
 document.getElementById("mealForm").addEventListener("submit", e => {
   e.preventDefault();
   const nameInput = document.getElementById("mealName");
+  const ingredientsInput = document.getElementById("mealIngredients");
+  const caloriesInput = document.getElementById("mealCalories");
   const notesInput = document.getElementById("mealNotes");
   const name = nameInput.value.trim();
   if (!name) return;
@@ -99,10 +262,14 @@ document.getElementById("mealForm").addEventListener("submit", e => {
     time: timeStr(),
     type: selectedMealType,
     name,
+    ingredients: ingredientsInput.value.trim(),
+    calories: caloriesInput.value ? Number(caloriesInput.value) : null,
     notes: notesInput.value.trim()
   });
   saveData();
   nameInput.value = "";
+  ingredientsInput.value = "";
+  caloriesInput.value = "";
   notesInput.value = "";
   showToast(`${selectedMealType} logged 🌿`);
   renderAll();
@@ -115,7 +282,15 @@ document.getElementById("mealSaveFavBtn").addEventListener("click", () => {
     showToast("Already a favorite");
     return;
   }
-  data.favorites.unshift({ id: uid(), name, type: selectedMealType });
+  const ingredients = document.getElementById("mealIngredients").value.trim();
+  const caloriesVal = document.getElementById("mealCalories").value;
+  data.favorites.unshift({
+    id: uid(),
+    name,
+    type: selectedMealType,
+    ingredients,
+    calories: caloriesVal ? Number(caloriesVal) : null
+  });
   saveData();
   showToast("Saved to favorites ⭐");
   renderFavorites();
@@ -136,7 +311,10 @@ function renderFavorites() {
     chip.addEventListener("click", () => {
       data.meals.unshift({
         id: uid(), date: todayStr(), time: timeStr(),
-        type: fav.type, name: fav.name, notes: ""
+        type: fav.type, name: fav.name,
+        ingredients: fav.ingredients || "",
+        calories: fav.calories != null ? fav.calories : null,
+        notes: ""
       });
       saveData();
       showToast(`${fav.name} logged 🌿`);
@@ -169,6 +347,10 @@ function renderMeals() {
     todays.forEach(m => el.appendChild(mealItemEl(m)));
   }
 
+  const todayCals = todays.reduce((sum, m) => sum + (m.calories || 0), 0);
+  const calTotalEl = document.getElementById("todayCaloriesTotal");
+  calTotalEl.textContent = todayCals ? `· ${todayCals.toLocaleString()} cal` : "";
+
   const past = data.meals.filter(m => m.date !== today).slice(0, 15);
   const histEl = document.getElementById("mealsHistory");
   histEl.innerHTML = "";
@@ -185,7 +367,7 @@ function mealItemEl(m, showDate) {
   div.innerHTML = `
     <div class="icon">${mealTypeIcon(m.type)}</div>
     <div class="content">
-      <div class="title">${escapeHtml(m.name)}</div>
+      <div class="title">${escapeHtml(m.name)}${m.calories ? ` <span class="cal-badge">${m.calories} cal</span>` : ""}</div>
       <div class="meta">${m.type} · ${showDate ? friendlyDate(m.date) + " · " : ""}${m.time}${m.notes ? " · " + escapeHtml(m.notes) : ""}</div>
     </div>
     <button class="del-btn" aria-label="Delete">✕</button>
@@ -408,7 +590,9 @@ function computeStreak() {
 function renderHome() {
   document.getElementById("streakNum").textContent = computeStreak();
   const today = todayStr();
-  document.getElementById("homeMealsCount").textContent = data.meals.filter(m => m.date === today).length;
+  const todaysMeals = data.meals.filter(m => m.date === today);
+  document.getElementById("homeMealsCount").textContent = todaysMeals.length;
+  document.getElementById("homeCaloriesCount").textContent = todaysMeals.reduce((sum, m) => sum + (m.calories || 0), 0).toLocaleString();
   document.getElementById("homeWorkoutsCount").textContent = data.workouts.filter(w => w.date === today).length;
   document.getElementById("homeGroceryCount").textContent = data.grocery.filter(g => !g.checked).length;
 

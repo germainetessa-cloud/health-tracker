@@ -42,6 +42,7 @@
     <div class="card">
       <div class="mini-stat-row">
         <div class="mini-stat"><span id="homeMealsCount">0</span><small>meals</small></div>
+        <div class="mini-stat"><span id="homeCaloriesCount">0</span><small>calories</small></div>
         <div class="mini-stat"><span id="homeWorkoutsCount">0</span><small>workouts</small></div>
         <div class="mini-stat"><span id="homeGroceryCount">0</span><small>to buy</small></div>
       </div>
@@ -63,6 +64,11 @@
           <button type="button" class="chip-toggle" data-mealtype="Snack">🍑 Snack</button>
         </div>
         <input type="text" id="mealName" placeholder="What did you eat?" required />
+        <textarea id="mealIngredients" placeholder="Ingredients (optional) — e.g. 2 eggs, 1 cup rice, 1 tbsp olive oil" rows="2"></textarea>
+        <div class="field-row">
+          <button type="button" id="estimateCaloriesBtn" class="btn-secondary">🧮 Estimate Calories</button>
+          <input type="number" id="mealCalories" class="calories-input" placeholder="Calories" min="0" />
+        </div>
         <textarea id="mealNotes" placeholder="Notes (optional)" rows="2"></textarea>
         <div class="field-row">
           <button type="submit" class="btn-primary">Log It</button>
@@ -76,7 +82,7 @@
       <div id="favoritesList" class="chip-list"></div>
     </div>
 
-    <h2 class="section-title">Today's Meals</h2>
+    <h2 class="section-title">Today's Meals <span id="todayCaloriesTotal" class="cal-total"></span></h2>
     <div id="mealsList" class="list"></div>
 
     <h2 class="section-title">Past Days</h2>

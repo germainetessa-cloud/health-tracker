@@ -109,8 +109,30 @@ body {
 
 .mini-stat-row { display: flex; justify-content: space-around; text-align: center; }
 .mini-stat { display: flex; flex-direction: column; }
-.mini-stat span { font-size: 24px; font-weight: 800; color: var(--coral-dark); }
-.mini-stat small { font-size: 11px; color: var(--chocolate-soft); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 2px; }
+.mini-stat span { font-size: 20px; font-weight: 800; color: var(--coral-dark); }
+.mini-stat small { font-size: 10px; color: var(--chocolate-soft); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 2px; }
+
+.cal-total {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--chocolate-soft);
+}
+
+.calories-input { flex: 0 0 110px; }
+
+.cal-badge {
+  display: inline-block;
+  background: var(--gold-light);
+  color: var(--chocolate);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 10px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
 
 .list { display: flex; flex-direction: column; gap: 8px; }
 
