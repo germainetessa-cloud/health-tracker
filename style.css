@@ -155,6 +155,13 @@ body {
 }
 .list-item .del-btn:active { opacity: 1; }
 
+.item-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.list-item .dup-btn {
+  background: none; border: none; color: var(--chocolate-soft);
+  font-size: 16px; padding: 4px 6px; cursor: pointer; opacity: 0.5;
+}
+.list-item .dup-btn:active { opacity: 1; color: var(--coral-dark); }
+
 .empty-state {
   text-align: center;
   padding: 24px 10px;

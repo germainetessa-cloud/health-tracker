@@ -450,12 +450,7 @@ function renderGrocery() {
 // ---------- WORKOUTS ----------
 let workoutMode = "quick";
 document.querySelectorAll(".mode-toggle").forEach(btn => {
-  btn.addEventListener("click", () => {
-    workoutMode = btn.dataset.mode;
-    document.querySelectorAll(".mode-toggle").forEach(b => b.classList.toggle("active", b === btn));
-    document.getElementById("workoutQuickForm").classList.toggle("hidden", workoutMode !== "quick");
-    document.getElementById("workoutDetailedForm").classList.toggle("hidden", workoutMode !== "detailed");
-  });
+  btn.addEventListener("click", () => setWorkoutMode(btn.dataset.mode));
 });
 
 document.getElementById("workoutQuickForm").addEventListener("submit", e => {
@@ -480,21 +475,45 @@ document.getElementById("workoutQuickForm").addEventListener("submit", e => {
   renderAll();
 });
 
-function addExerciseRow(prefill) {
+function addExerciseRow(exercise) {
   const wrap = document.getElementById("exerciseRows");
   const row = document.createElement("div");
   row.className = "exercise-row";
   row.innerHTML = `
-    <input type="text" class="ex-name" placeholder="Exercise (e.g. Squat)" value="${prefill ? escapeHtml(prefill) : ""}" />
+    <input type="text" class="ex-name" placeholder="Exercise (e.g. Squat)" value="${exercise ? escapeHtml(exercise.name) : ""}" />
     <div class="sets-row">
-      <input type="number" class="ex-sets" placeholder="Sets" min="1" value="3" />
-      <input type="number" class="ex-reps" placeholder="Reps" min="1" value="10" />
-      <input type="number" class="ex-weight" placeholder="Weight (lb)" min="0" />
+      <input type="number" class="ex-sets" placeholder="Sets" min="1" value="${exercise ? exercise.sets : 3}" />
+      <input type="number" class="ex-reps" placeholder="Reps" min="1" value="${exercise ? exercise.reps : 10}" />
+      <input type="number" class="ex-weight" placeholder="Weight (lb)" min="0" value="${exercise && exercise.weight ? exercise.weight : ""}" />
     </div>
     <button type="button" class="remove-ex">Remove</button>
   `;
   row.querySelector(".remove-ex").addEventListener("click", () => row.remove());
   wrap.appendChild(row);
+}
+
+function setWorkoutMode(mode) {
+  workoutMode = mode;
+  document.querySelectorAll(".mode-toggle").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  document.getElementById("workoutQuickForm").classList.toggle("hidden", mode !== "quick");
+  document.getElementById("workoutDetailedForm").classList.toggle("hidden", mode !== "detailed");
+}
+
+function duplicateWorkout(w) {
+  if (w.mode === "quick") {
+    setWorkoutMode("quick");
+    document.getElementById("quickType").value = w.name;
+    document.getElementById("quickDuration").value = w.duration;
+    document.getElementById("quickFeel").value = w.feel;
+    document.getElementById("quickNotes").value = w.notes || "";
+  } else {
+    setWorkoutMode("detailed");
+    document.getElementById("detailedName").value = w.name;
+    document.getElementById("exerciseRows").innerHTML = "";
+    w.exercises.forEach(ex => addExerciseRow(ex));
+  }
+  showToast("Loaded — review & tap Log Workout");
+  document.querySelector("#view-workouts .card").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 document.getElementById("addExerciseBtn").addEventListener("click", () => addExerciseRow());
@@ -556,8 +575,12 @@ function renderWorkouts() {
         <div class="title">${escapeHtml(w.name)}</div>
         <div class="meta">${friendlyDate(w.date)} · ${w.time} · ${meta}</div>
       </div>
-      <button class="del-btn" aria-label="Delete">✕</button>
+      <div class="item-actions">
+        <button class="dup-btn" aria-label="Duplicate">⧉</button>
+        <button class="del-btn" aria-label="Delete">✕</button>
+      </div>
     `;
+    div.querySelector(".dup-btn").addEventListener("click", () => duplicateWorkout(w));
     div.querySelector(".del-btn").addEventListener("click", () => {
       data.workouts = data.workouts.filter(x => x.id !== w.id);
       saveData();
