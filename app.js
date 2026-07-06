@@ -272,13 +272,24 @@ function renderHeaderDate() {
 
 // ---------- MEALS ----------
 let selectedMealType = "Breakfast";
+function setMealType(type) {
+  selectedMealType = type;
+  document.querySelectorAll("[data-mealtype]").forEach(b => b.classList.toggle("active", b.dataset.mealtype === type));
+}
 document.querySelectorAll("[data-mealtype]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    selectedMealType = btn.dataset.mealtype;
-    document.querySelectorAll("[data-mealtype]").forEach(b => b.classList.toggle("active", b === btn));
-  });
+  btn.addEventListener("click", () => setMealType(btn.dataset.mealtype));
 });
-document.querySelector('[data-mealtype="Breakfast"]').classList.add("active");
+setMealType("Breakfast");
+
+function duplicateMeal(m) {
+  setMealType(m.type);
+  document.getElementById("mealName").value = m.name;
+  document.getElementById("mealIngredients").value = m.ingredients || "";
+  document.getElementById("mealCalories").value = m.calories != null ? m.calories : "";
+  document.getElementById("mealNotes").value = m.notes || "";
+  showToast("Loaded — review & tap Log It");
+  document.querySelector("#view-meals .card").scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 document.getElementById("estimateCaloriesBtn").addEventListener("click", () => {
   const text = document.getElementById("mealIngredients").value.trim();
@@ -414,8 +425,12 @@ function mealItemEl(m, showDate) {
       <div class="title">${escapeHtml(m.name)}${m.calories ? ` <span class="cal-badge">${m.calories} cal</span>` : ""}</div>
       <div class="meta">${m.type} · ${showDate ? friendlyDate(m.date) + " · " : ""}${m.time}${m.notes ? " · " + escapeHtml(m.notes) : ""}</div>
     </div>
-    <button class="del-btn" aria-label="Delete">✕</button>
+    <div class="item-actions">
+      <button class="dup-btn" aria-label="Duplicate">⧉</button>
+      <button class="del-btn" aria-label="Delete">✕</button>
+    </div>
   `;
+  div.querySelector(".dup-btn").addEventListener("click", () => duplicateMeal(m));
   div.querySelector(".del-btn").addEventListener("click", () => {
     data.meals = data.meals.filter(x => x.id !== m.id);
     saveData();
@@ -707,12 +722,25 @@ function renderWorkouts() {
       <div class="content">
         <div class="title">${escapeHtml(w.name)}</div>
         <div class="meta">${friendlyDate(w.date)} · ${w.time} · ${meta}</div>
+        <input type="date" class="edit-date-input hidden" value="${w.date}" />
       </div>
       <div class="item-actions">
+        <button class="date-btn" aria-label="Change date">📅</button>
         <button class="dup-btn" aria-label="Duplicate">⧉</button>
         <button class="del-btn" aria-label="Delete">✕</button>
       </div>
     `;
+    div.querySelector(".date-btn").addEventListener("click", () => {
+      const input = div.querySelector(".edit-date-input");
+      input.classList.toggle("hidden");
+      if (!input.classList.contains("hidden")) input.focus();
+    });
+    div.querySelector(".edit-date-input").addEventListener("change", e => {
+      if (!e.target.value) return;
+      w.date = e.target.value;
+      saveData();
+      renderAll();
+    });
     div.querySelector(".dup-btn").addEventListener("click", () => duplicateWorkout(w));
     div.querySelector(".del-btn").addEventListener("click", () => {
       data.workouts = data.workouts.filter(x => x.id !== w.id);

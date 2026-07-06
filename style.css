@@ -162,6 +162,19 @@ body {
 }
 .list-item .dup-btn:active { opacity: 1; color: var(--coral-dark); }
 
+.list-item .date-btn {
+  background: none; border: none; color: var(--chocolate-soft);
+  font-size: 15px; padding: 4px 6px; cursor: pointer; opacity: 0.5;
+}
+.list-item .date-btn:active { opacity: 1; color: var(--coral-dark); }
+
+.edit-date-input {
+  margin-top: 8px;
+  width: auto;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
 .recipe-item .content { cursor: pointer; }
 .recipe-item .meta a { color: var(--coral-dark); font-weight: 600; text-decoration: none; }
 .add-to-grocery-btn {
